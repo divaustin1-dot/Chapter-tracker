@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chapter Tracker</title>
+<style>
+  body{font-family:system-ui,sans-serif;max-width:700px;margin:0 auto;padding:16px;background:#faf9f5;color:#222}
+  h1{font-size:1.5rem}
+  .card{background:#fff;border:1px solid #ddd;border-radius:12px;padding:12px;margin:12px 0}
+  textarea{width:100%;min-height:90px;box-sizing:border-box;border:1px solid #ccc;border-radius:8px;padding:8px;font:inherit}
+  input{border:1px solid #ccc;border-radius:8px;padding:6px;font:inherit}
+  button{background:#d97757;color:#fff;border:0;border-radius:8px;padding:8px 14px;font:inherit;cursor:pointer;margin:4px 4px 4px 0}
+  button.grey{background:#888}
+  .bar{height:10px;background:#eee;border-radius:6px;overflow:hidden;margin-top:6px}
+  .fill{height:100%;background:#4caf50;width:0}
+  .row{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+  #total{font-size:1.1rem;font-weight:600}
+</style>
+</head>
+<body>
+<h1>📖 Chapter Tracker</h1>
+<p>Paste each chapter, see your word count, and track progress toward your goal.</p>
+
+<div class="card">
+  <label>Target words per chapter:
+    <input id="target" type="number" value="5000" min="1" style="width:100px">
+  </label>
+  <div id="total" style="margin-top:10px"></div>
+</div>
+
+<div id="chapters"></div>
+<button onclick="addChapter()">+ Add chapter</button>
+
+<script>
+let chapters = [""];
+
+try {
+  const saved = localStorage.getItem("chapters");
+  if (saved) chapters = JSON.parse(saved);
+  const t = localStorage.getItem("target");
+  if (t) document.getElementById("target").value = t;
+} catch (e) {}
+
+function save() {
+  try {
+    localStorage.setItem("chapters", JSON.stringify(chapters));
+    localStorage.setItem("target", document.getElementById("target").value);
+  } catch (e) {}
+}
+
+function countWords(text) {
+  const m = text.trim().match(/\S+/g);
+  return m ? m.length : 0;
+}
+
+function render() {
+  const target = parseInt(document.getElementById("target").value) || 5000;
+  const box = document.getElementById("chapters");
+  box.innerHTML = "";
+  let total = 0;
+
+  chapters.forEach((text, i) => {
+    const words = countWords(text);
+    total += words;
+    const pct = Math.min(100, Math.round((words / target) * 100));
+
+    const card = document.createElement("div");
+    card.className = "card";
+    card.innerHTML =
+      '<div class="row"><strong>Chapter ' + (i + 1) + '</strong>' +
+      '<span>' + words + ' / ' + target + ' words (' + pct + '%)</span></div>' +
+      '<div class="bar"><div class="fill" style="width:' + pct + '%"></div></div>';
+
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.placeholder = "Paste your chapter here...";
+    ta.addEventListener("input", () => {
+      chapters[i] = ta.value;
+      save();
+      updateStats();
+    });
+    card.appendChild(ta);
+
+    const del = document.createElement("button");
+    del.textContent = "Delete";
+    del.className = "grey";
+    del.onclick = () => {
+      chapters.splice(i, 1);
+      if (!chapters.length) chapters = [""];
+      save();
+      render();
+    };
+    card.appendChild(del);
+
+    box.appendChild(card);
+  });
+
+  document.getElementById("total").textContent =
+    "Total: " + total.toLocaleString() + " words across " + chapters.length + " chapter(s)";
+}
+
+function updateStats() {
+  // Re-render only the numbers, so typing isn't interrupted
+  const target = parseInt(document.getElementById("target").value) || 5000;
+  const cards = document.querySelectorAll("#chapters .card");
+  let total = 0;
+  cards.forEach((card, i) => {
+    const words = countWords(chapters[i]);
+    total += words;
+    const pct = Math.min(100, Math.round((words / target) * 100));
+    card.querySelector("span").textContent = words + " / " + target + " words (" + pct + "%)";
+    card.querySelector(".fill").style.width = pct + "%";
+  });
+  document.getElementById("total").textContent =
+    "Total: " + total.toLocaleString() + " words across " + chapters.length + " chapter(s)";
+}
+
+function addChapter() {
+  chapters.push("");
+  save();
+  render();
+}
+
+document.getElementById("target").addEventListener("input", () => { save(); render(); });
+render();
+</script>
+</body>
+  </html>
